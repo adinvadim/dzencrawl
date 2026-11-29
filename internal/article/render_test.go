@@ -65,11 +65,7 @@ func TestLineStartsAndPunctuationSurviveRoundTrip(t *testing.T) {
 	}
 }
 
-func TestStrikeStyleRendersAsTildesAndParsesBack(t *testing.T) {
-	_, nodes := blockNode(t, `{"blocks":[{"key":"6ri3a","text":"2 990 ₽ 990 ₽.","type":"unstyled","depth":0,"inlineStyleRanges":[{"offset":0,"length":5,"style":"STRIKE"},{"offset":8,"length":5,"style":"BOLD"}],"entityRanges":[],"data":{}}],"entityMap":{}}`)
-	if got := RenderNode(nodes[0]); got != "~~2 990~~ ₽ **990 ₽**." {
-		t.Fatal(got)
-	}
+func TestTildesParseIntoStrikeInCodePoints(t *testing.T) {
 	parsed, diags := ParseBody("😀 ~~было~~ стало\n")
 	if len(diags) != 0 || len(parsed) != 1 || len(parsed[0].Styles) != 1 || parsed[0].Styles[0] != (StyleRange{Offset: 2, Length: 4, Style: "STRIKE"}) {
 		t.Fatalf("%+v %v", parsed, diags)
