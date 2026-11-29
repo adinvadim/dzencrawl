@@ -317,7 +317,9 @@ func (s *inlineState) walk(n ast.Node) {
 		case *ast.RawHTML:
 			s.reject("raw HTML is not supported by Dzen")
 		case *east.Strikethrough:
-			s.reject("strikethrough is rejected by Dzen")
+			start := len(s.text)
+			s.walk(v)
+			s.styles = append(s.styles, StyleRange{Offset: start, Length: len(s.text) - start, Style: "STRIKE"})
 		default:
 			s.reject("unsupported inline " + child.Kind().String())
 		}

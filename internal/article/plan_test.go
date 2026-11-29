@@ -65,6 +65,27 @@ func TestUntouchedPullIsANoOpThatPreservesEverythingVerbatim(t *testing.T) {
 	}
 }
 
+func TestPulledStrikeIsANoOpAndSurvivesAnEdit(t *testing.T) {
+	s := &Snapshot{ContentState: `{"blocks":[{"key":"6ri3a","text":"2 990 ₽ 990 ₽.","type":"unstyled","depth":0,"inlineStyleRanges":[{"offset":0,"length":5,"style":"STRIKE"},{"offset":8,"length":5,"style":"BOLD"}],"entityRanges":[],"data":{}}],"entityMap":{}}`, Images: Images{}}
+	body := pullBody(t, s)
+	if body != "~~2 990~~ ₽ **990 ₽**.\n" {
+		t.Fatalf("%q", body)
+	}
+	plan, diags := Build(parsed(t, body), s, noImages)
+	if diags != nil || plan.Changed || len(plan.Changes) != 0 {
+		t.Fatalf("expected no changes: %+v %v", plan.Changes, diags)
+	}
+	plan, diags = Build(parsed(t, strings.Replace(body, "990 ₽**.", "990 ₽** сегодня.", 1)), s, noImages)
+	if diags != nil || !plan.Changed {
+		t.Fatalf("%+v %v", plan.Changes, diags)
+	}
+	got := plan.State.Blocks[0]
+	want := []StyleRange{{Offset: 0, Length: 5, Style: "STRIKE"}, {Offset: 8, Length: 5, Style: "BOLD"}}
+	if got.Key != "6ri3a" || got.Text != "2 990 ₽ 990 ₽ сегодня." || len(got.Styles) != 2 || got.Styles[0] != want[0] || got.Styles[1] != want[1] {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestEditingOneParagraphKeepsOtherBlocksAndItsKey(t *testing.T) {
 	s := snapshot()
 	body := strings.Replace(pullBody(t, s), "Первый абзац", "Первый абзац, но **новый**", 1)

@@ -65,7 +65,7 @@ func NodeFromBlock(b Block, entities map[string]Entity, images Images) Node {
 		}
 		n := Node{Kind: b.Type, Text: b.Text}
 		for _, s := range b.Styles {
-			if s.Style == "BOLD" || s.Style == "ITALIC" {
+			if styleLevel(s.Style) >= 0 {
 				n.Styles = append(n.Styles, s)
 			}
 		}
@@ -222,9 +222,26 @@ func renderImage(src, caption string) string {
 	return "![](" + dest + ` "` + escaped + `")`
 }
 
+// inlineStyles are the Draft.js styles with a Markdown form, outermost first.
+// Dzen's studio names strikethrough STRIKE.
+var inlineStyles = [...]struct{ style, marker string }{
+	{"BOLD", "**"},
+	{"ITALIC", "*"},
+	{"STRIKE", "~~"},
+}
+
+func styleLevel(style string) int {
+	for i, s := range inlineStyles {
+		if s.style == style {
+			return i
+		}
+	}
+	return -1
+}
+
 type attr struct {
-	link         int
-	bold, italic bool
+	link   int
+	styles [len(inlineStyles)]bool
 }
 
 func renderInline(n Node) string {
@@ -239,14 +256,11 @@ func renderInline(n Node) string {
 		}
 	}
 	for _, s := range n.Styles {
-		style := s.Style
-		apply(s.Offset, s.Length, func(a *attr) {
-			if style == "BOLD" {
-				a.bold = true
-			} else {
-				a.italic = true
-			}
-		})
+		level := styleLevel(s.Style)
+		if level < 0 {
+			continue
+		}
+		apply(s.Offset, s.Length, func(a *attr) { a.styles[level] = true })
 	}
 	for i, l := range n.Links {
 		index := i
@@ -256,37 +270,29 @@ func renderInline(n Node) string {
 	spans(len(text), func(i, j int) bool { return attrs[i].link == attrs[j].link }, func(start, end int) {
 		if link := attrs[start].link; link >= 0 {
 			out.WriteString(wrap(text, start, end, "[", "]("+linkDest(n.Links[link].URL)+")", func(from, to int) string {
-				return renderBold(text, attrs, from, to)
+				return renderStyles(text, attrs, 0, from, to)
 			}))
 			return
 		}
-		out.WriteString(renderBold(text, attrs, start, end))
+		out.WriteString(renderStyles(text, attrs, 0, start, end))
 	})
 	return escapeLineStarts(trimLines(out.String()))
 }
 
-func renderBold(text []rune, attrs []attr, from, to int) string {
+// renderStyles nests the markers of inlineStyles[level:] over text[from:to].
+func renderStyles(text []rune, attrs []attr, level, from, to int) string {
+	if level == len(inlineStyles) {
+		return escapeText(text, from, to)
+	}
+	marker := inlineStyles[level].marker
 	var out strings.Builder
-	spans(to-from, func(i, j int) bool { return attrs[from+i].bold == attrs[from+j].bold }, func(start, end int) {
+	spans(to-from, func(i, j int) bool { return attrs[from+i].styles[level] == attrs[from+j].styles[level] }, func(start, end int) {
 		start, end = start+from, end+from
-		if attrs[start].bold {
-			out.WriteString(wrap(text, start, end, "**", "**", func(a, b int) string { return renderItalic(text, attrs, a, b) }))
+		if attrs[start].styles[level] {
+			out.WriteString(wrap(text, start, end, marker, marker, func(a, b int) string { return renderStyles(text, attrs, level+1, a, b) }))
 			return
 		}
-		out.WriteString(renderItalic(text, attrs, start, end))
-	})
-	return out.String()
-}
-
-func renderItalic(text []rune, attrs []attr, from, to int) string {
-	var out strings.Builder
-	spans(to-from, func(i, j int) bool { return attrs[from+i].italic == attrs[from+j].italic }, func(start, end int) {
-		start, end = start+from, end+from
-		if attrs[start].italic {
-			out.WriteString(wrap(text, start, end, "*", "*", func(a, b int) string { return escapeText(text, a, b) }))
-			return
-		}
-		out.WriteString(escapeText(text, start, end))
+		out.WriteString(renderStyles(text, attrs, level+1, start, end))
 	})
 	return out.String()
 }
