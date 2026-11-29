@@ -26,7 +26,7 @@ Optional. Unknown fields are errors.
 | `## H2`, `### H3` | headings; any other level fails |
 | `> text` | quote; each paragraph is one quote block |
 | `- a`, `1. a` | flat lists; nesting fails |
-| `**bold**`, `*italic*`, `[text](https://url)` | inline, `http` or `https` only |
+| `**bold**`, `*italic*`, `~~strike~~`, `[text](https://url)` | inline; links `http` or `https` only |
 | `![](./a.png "caption")` | an image, alone in its paragraph; the title is the visible caption |
 
 Images: a local file is uploaded on `push` (at least 300 px wide, at most 30 MB, 100 per article). A remote `https://` image needs `--import-remote`. Each publication has its own images: a Dzen image URL from another article fails.

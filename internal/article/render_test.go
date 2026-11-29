@@ -65,6 +65,32 @@ func TestLineStartsAndPunctuationSurviveRoundTrip(t *testing.T) {
 	}
 }
 
+func TestTildesParseIntoStrikeInCodePoints(t *testing.T) {
+	parsed, diags := ParseBody("😀 ~~было~~ стало\n")
+	if len(diags) != 0 || len(parsed) != 1 || len(parsed[0].Styles) != 1 || parsed[0].Styles[0] != (StyleRange{Offset: 2, Length: 4, Style: "STRIKE"}) {
+		t.Fatalf("%+v %v", parsed, diags)
+	}
+}
+
+func TestStrikeNestsWithBoldItalicAndLinks(t *testing.T) {
+	cases := map[string]struct {
+		node Node
+		want string
+	}{
+		"bold":   {Node{Kind: "unstyled", Text: "старая цена", Styles: []StyleRange{{Offset: 0, Length: 11, Style: "BOLD"}, {Offset: 0, Length: 6, Style: "STRIKE"}}}, "**~~старая~~ цена**"},
+		"italic": {Node{Kind: "unstyled", Text: "a b c", Styles: []StyleRange{{Offset: 0, Length: 3, Style: "STRIKE"}, {Offset: 2, Length: 3, Style: "ITALIC"}}}, "~~a~~ *~~b~~ c*"},
+		"link":   {Node{Kind: "unstyled", Text: "см. тут", Styles: []StyleRange{{Offset: 4, Length: 3, Style: "STRIKE"}}, Links: []Link{{Offset: 4, Length: 3, URL: "https://example.com"}}}, "см. [~~тут~~](https://example.com)"},
+	}
+	for name, c := range cases {
+		c := c
+		t.Run(name, func(t *testing.T) {
+			if got := checked(c.node, Node{Kind: KindRaw}); got.Kind != "unstyled" || RenderNode(got) != c.want {
+				t.Fatalf("got %q (%s), want %q", RenderNode(got), got.Kind, c.want)
+			}
+		})
+	}
+}
+
 func TestStyleEdgeWhitespaceMovesOutsideMarkers(t *testing.T) {
 	n := Node{Kind: "unstyled", Text: "до жирный после", Styles: []StyleRange{{Offset: 2, Length: 8, Style: "BOLD"}}}
 	if got := RenderNode(n); got != "до **жирный** после" {
@@ -111,7 +137,6 @@ func TestParseBodyFailsClosed(t *testing.T) {
 		"rule":          "***\n",
 		"raw html":      "<div>x</div>\n",
 		"nested list":   "- a\n  - b\n",
-		"strikethrough": "~~нет~~\n",
 		"mixed image":   "текст ![](a.png)\n",
 		"bad link":      "[x](ftp://a)\n",
 		"bad directive": "<!-- dzen:nope -->\n",

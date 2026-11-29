@@ -34,6 +34,8 @@ No-op save (то же тело без смысловых правок): 200 `{re
 
 Отклонены HTTP 500 `internal-error` (часто `java.util.NoSuchElementException`); предыдущее содержимое сохраняется: `header-one` (H1), `header-four` (H4), `STRIKETHROUGH`, `depth>0`, неизвестный `type` блока. **Observed live**
 
+Уточнение 2026-11-29: отвергнутый `STRIKETHROUGH` — неверное имя стиля. Студия сохраняет зачёркивание как inline `STRIKE` (черновик 6b083858663a893543ba345d, 2026-11-28, блоки с `{"style":"STRIKE"}` после ручного зачёркивания в студии), сервер его принимает. **Observed live**
+
 Форма ошибки валидации на reuse чужого image id: HTTP 400 `{errors:[{type:"validation-error", message:"...InputValidationException"}]}`. Ошибки формата блоков чаще приходят как 500 `internal-error`, не как структурированная schema-ошибка. **Observed live**
 
 ### `remove-unpublished-changes`
