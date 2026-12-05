@@ -798,6 +798,8 @@ func runShow(c *runContext) error {
 		marking := article.AdMarking(body)
 		data["ad_marked"] = len(marking) != 0
 		data["ad_marking"] = marking
+		state, _ := article.ParseContentState(p.ContentState)
+		data["images"] = article.UsedImages(state, p.Images, p.CoverID)
 		if format == "json" && !c.jsonMode() {
 			return writeJSON(c.app.Stdout, data)
 		}
