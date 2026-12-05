@@ -1,0 +1,1 @@
+`dzen article show` and `draft show` list the article's images in `images`, each with the `scale_1200` preview `url`, the `original_url` of the uploaded file and, when Dzen reports them, its `width`, `height` and `format`.

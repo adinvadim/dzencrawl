@@ -157,18 +157,55 @@ func numericKey(k string) int {
 }
 
 // ImageInfo is an uploaded image from the publication's image directory.
+// Width, Height and Format describe the original upload; they are read from
+// the directory but never written back, so snapshots keep their shape.
 type ImageInfo struct {
 	ID        string `json:"id"`
 	Namespace string `json:"namespace"`
 	GroupID   int64  `json:"groupId"`
 	ImageName string `json:"imageName"`
+	Width     int    `json:"-"`
+	Height    int    `json:"-"`
+	Format    string `json:"-"`
+}
+
+// UnmarshalJSON also reads sizes.orig and meta.origFormat of a directory entry.
+func (i *ImageInfo) UnmarshalJSON(data []byte) error {
+	type plain ImageInfo
+	var wire struct {
+		plain
+		Sizes struct {
+			Orig struct {
+				Width  int `json:"width"`
+				Height int `json:"height"`
+			} `json:"orig"`
+		} `json:"sizes"`
+		Meta struct {
+			OrigFormat string `json:"origFormat"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	*i = ImageInfo(wire.plain)
+	i.Width, i.Height, i.Format = wire.Sizes.Orig.Width, wire.Sizes.Orig.Height, wire.Meta.OrigFormat
+	return nil
 }
 
 // URL returns the stable preview URL used in Markdown.
 func (i ImageInfo) URL() string {
+	return i.sizeURL("scale_1200")
+}
+
+// OriginalURL returns the URL of the image as it was uploaded.
+func (i ImageInfo) OriginalURL() string {
+	return i.sizeURL("orig")
+}
+
+func (i ImageInfo) sizeURL(size string) string {
 	ns := i.Namespace
 	if ns == "" {
 		ns = "zen_doc"
 	}
-	return fmt.Sprintf("https://avatars.dzeninfra.ru/get-%s/%d/%s/scale_1200", ns, i.GroupID, i.ImageName)
+	return fmt.Sprintf("https://avatars.dzeninfra.ru/get-%s/%d/%s/%s", ns, i.GroupID, i.ImageName, size)
 }

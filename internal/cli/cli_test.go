@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,6 +54,8 @@ type fakeDzen struct {
 	failSaves          int
 	noCommonURL        bool
 	listed             int
+	imagesJSON         string
+	coverID            string
 }
 
 func newFake(t *testing.T) *fakeDzen {
@@ -199,6 +202,9 @@ func (f *fakeDzen) handle(w http.ResponseWriter, r *http.Request) {
 func (f *fakeDzen) writePublication(w http.ResponseWriter) {
 	state, _ := json.Marshal(f.state)
 	images, _ := json.Marshal(f.images)
+	if f.imagesJSON != "" {
+		images = []byte(f.imagesJSON)
+	}
 	url := ""
 	if f.status == "published" && !f.noCommonURL {
 		url = "https://dzen.ru/a/slug"
@@ -207,7 +213,7 @@ func (f *fakeDzen) writePublication(w http.ResponseWriter) {
 	if f.status == "published" {
 		publishTime = 1793000000000
 	}
-	fmt.Fprintf(w, `{"publications":[{"id":%q,"publisherId":%q,"version":%d,"publishTime":%d,"commonUrl":%q,"commentsFlagState":"on","visibleComments":"visible","delayedPublicationFlagState":"off","privateData":{"status":%q,"draftStatus":"no-changes","snippetFrozen":%v},"content":{"type":"article","modTime":%d,"preview":{"title":"Заголовок","snippet":""},"articleContent":{"contentState":%s}}}],"images":%s}`, pubHex, publisher, f.version, publishTime, url, f.status, f.frozen, f.version, state, images)
+	fmt.Fprintf(w, `{"publications":[{"id":%q,"publisherId":%q,"version":%d,"publishTime":%d,"commonUrl":%q,"commentsFlagState":"on","visibleComments":"visible","delayedPublicationFlagState":"off","privateData":{"status":%q,"draftStatus":"no-changes","snippetFrozen":%v},"content":{"type":"article","modTime":%d,"preview":{"title":"Заголовок","snippet":"","imageId":%q},"articleContent":{"contentState":%s}}}],"images":%s}`, pubHex, publisher, f.version, publishTime, url, f.status, f.frozen, f.version, f.coverID, state, images)
 }
 
 func (f *fakeDzen) mutations() []string {
@@ -1060,6 +1066,66 @@ func TestShowReportsTheAdvertisingDisclosure(t *testing.T) {
 	}
 	if !out.Data.AdMarked || len(out.Data.AdMarking) != 1 || !strings.HasPrefix(out.Data.AdMarking[0], "Реклама. ООО") {
 		t.Fatalf("%+v", out.Data)
+	}
+}
+
+func TestShowListsImagesWithTheirOriginals(t *testing.T) {
+	h := newHarness(t)
+	h.fake.state = `{"blocks":[` +
+		`{"key":"a","text":"Портрет","type":"atomic:image","depth":0,"inlineStyleRanges":[],"entityRanges":[],"data":{"image":{"id":"p1"}}},` +
+		`{"key":"b","text":"","type":"atomic:image","depth":0,"inlineStyleRanges":[],"entityRanges":[],"data":{"images":[{"id":"g1"},{"id":"p1"}],"contents":{}}}` +
+		`],"entityMap":{}}`
+	h.fake.imagesJSON = `{` +
+		`"p1":{"id":"p1","namespace":"zen_doc","groupId":7,"imageName":"pub_a_p1","meta":{"mainColor":"#000","origFormat":"JPEG"},"sizes":{"orig":{"width":1440,"height":1799},"scale_1200":{"width":961,"height":1200}}},` +
+		`"g1":{"id":"g1","namespace":"zen_doc","groupId":7,"imageName":"pub_a_g1"},` +
+		`"c1":{"id":"c1","namespace":"zen_doc","groupId":8,"imageName":"pub_a_c1","meta":{"origFormat":"PNG"},"sizes":{"orig":{"width":1080,"height":1080}}}}`
+	h.fake.coverID = "c1"
+	type shownImage struct {
+		ID          string `json:"id"`
+		URL         string `json:"url"`
+		OriginalURL string `json:"original_url"`
+		Width       int    `json:"width"`
+		Height      int    `json:"height"`
+		Format      string `json:"format"`
+		Cover       bool   `json:"cover"`
+	}
+	base := "https://avatars.dzeninfra.ru/get-zen_doc/"
+	want := []shownImage{
+		{ID: "p1", URL: base + "7/pub_a_p1/scale_1200", OriginalURL: base + "7/pub_a_p1/orig", Width: 1440, Height: 1799, Format: "JPEG"},
+		{ID: "g1", URL: base + "7/pub_a_g1/scale_1200", OriginalURL: base + "7/pub_a_g1/orig"},
+		{ID: "c1", URL: base + "8/pub_a_c1/scale_1200", OriginalURL: base + "8/pub_a_c1/orig", Width: 1080, Height: 1080, Format: "PNG", Cover: true},
+	}
+	check := func(markdown string, got []shownImage) {
+		t.Helper()
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("images %+v, want %+v", got, want)
+		}
+		if strings.Contains(markdown, "/orig") || !strings.Contains(markdown, base+"7/pub_a_p1/scale_1200") {
+			t.Fatalf("markdown changed: %s", markdown)
+		}
+	}
+	r := h.run("article", "show", pubHex, "--json")
+	var envelope struct {
+		Data struct {
+			Markdown string       `json:"markdown"`
+			Images   []shownImage `json:"images"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &envelope); err != nil || r.code != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	check(envelope.Data.Markdown, envelope.Data.Images)
+	r = h.run("draft", "show", pubHex, "--format", "json")
+	var plain struct {
+		Markdown string       `json:"markdown"`
+		Images   []shownImage `json:"images"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &plain); err != nil || r.code != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	check(plain.Markdown, plain.Images)
+	if strings.Contains(r.stdout, `"width": 0`) || strings.Contains(r.stdout, `"cover": false`) {
+		t.Fatalf("unknown sizes or a false cover flag are printed: %s", r.stdout)
 	}
 }
 
