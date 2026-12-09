@@ -19,6 +19,12 @@ func slowUploadServer(t *testing.T, delay time.Duration) *server {
 	})
 }
 
+func (s *server) postCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.posts
+}
+
 func uploadService(r *Runner) *Service {
 	return &Service{Runner: r, PublisherID: "pub", Rid: func() string { return "rid" }}
 }
@@ -31,8 +37,8 @@ func TestUploadWaitsLongerThanOrdinaryRequests(t *testing.T) {
 	if err != nil || id != "img1" {
 		t.Fatalf("slow upload failed: id=%q err=%v", id, err)
 	}
-	if s.posts != 1 {
-		t.Fatalf("upload sent %d times", s.posts)
+	if got := s.postCount(); got != 1 {
+		t.Fatalf("upload sent %d times", got)
 	}
 	if _, err := r.Run(context.Background(), op()); !apperr.Is(err, "outcome_unknown") {
 		t.Fatalf("an ordinary request outlived the client timeout: %v", err)
@@ -44,8 +50,8 @@ func TestUnansweredUploadIsRetryableWithAnHonestHint(t *testing.T) {
 	r, _ := runner(s)
 	_, err := uploadService(r).UploadFile(context.Background(), "pubid", "a.png", []byte("png"))
 	e := apperr.As(err)
-	if e.Code != "outcome_unknown" || !e.Retryable || s.posts != 2 {
-		t.Fatalf("posts=%d %+v", s.posts, e)
+	if posts := s.postCount(); e.Code != "outcome_unknown" || !e.Retryable || posts != 2 {
+		t.Fatalf("posts=%d %+v", posts, e)
 	}
 	for _, want := range []string{"no image id came back", "article is unchanged", "never shown", "safe to upload the same file again"} {
 		if !strings.Contains(e.ReconcileHint, want) {
