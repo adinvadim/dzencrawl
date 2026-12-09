@@ -47,10 +47,10 @@ Exit codes and `error.code` are stable.
 | 2 | Bad input, nothing sent | Fix the reported line |
 | 3 | No session | Run `dzen auth import`; if that fails, ask the author to sign in |
 | 4 | `needs_confirmation`, or a captcha that could not be solved | Get approval, or tell the author |
-| 5 | Dzen refused | Read `error.message`; do not repeat unchanged |
+| 5 | Dzen refused | Read `error.message`; do not repeat unchanged, unless `retryable` is true (an image that returned no id): then push once more |
 | 6 | The article changed on Dzen | `dzen diff <file> --remote`, then `pull` and reapply. `--force` overwrites someone's work: author approval only |
 | 7 | Temporary, not applied | Wait, retry once |
-| 8 | `outcome_unknown` | **Stop.** Check with `dzen status <id>`. Repeating may duplicate a comment or an article |
+| 8 | `outcome_unknown` | **Stop.** Check with `dzen status <id>`. Repeating may duplicate a comment or an article. Exception: `image upload` with `retryable: true` returned no image id and changed nothing visible; upload the same file again |
 | 9 | `contract_drift` | Stop and report: the CLI needs an update |
 
 `accepted_pending` after `publish` is success: Dzen is processing the article and the public URL appears later. Check with `dzen status <id>`.

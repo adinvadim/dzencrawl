@@ -515,7 +515,18 @@ func refusedImage(src string, err error) error {
 	if !apperr.Is(err, "outcome_unknown") {
 		return err
 	}
-	return apperr.New("remote_validation", "Dzen did not accept image %s and returned no image id; the article was not saved. Try another file, or download a remote image and use a local path", src)
+	e := apperr.New("remote_validation", "Dzen returned no image id for %s; the article was not saved. Pushing again is safe; if this image fails again, try another file, or download a remote image and use a local path", src)
+	e.Retryable = true
+	return e
+}
+
+// unansweredUpload reports an upload whose image id never came back. Nothing
+// references an image without its id, so a repeat is safe.
+func unansweredUpload(err error, journalID string) error {
+	e := apperr.As(err)
+	e.Retryable = true
+	e.ReconcileHint = "journal " + journalID + ": no image id came back, so the article is unchanged; at most an unused copy of the image stays on Dzen and is never shown. It is safe to upload the same file again"
+	return e
 }
 
 // UploadFile uploads image bytes to a publication. Only an orphan image can
@@ -525,7 +536,7 @@ func (s *Service) UploadFile(ctx context.Context, publicationID, name string, da
 	if err != nil {
 		return "", err
 	}
-	req := studio.Request{Method: http.MethodPost, Path: "/editor-api/v2/add-image", Query: s.query("publicationId", publicationID), Body: body, ContentType: contentType}
+	req := studio.Request{Method: http.MethodPost, Path: "/editor-api/v2/add-image", Query: s.query("publicationId", publicationID), Body: body, ContentType: contentType, Timeout: studio.UploadTimeout}
 	return s.upload(ctx, publicationID, req)
 }
 
@@ -535,6 +546,7 @@ func (s *Service) UploadURL(ctx context.Context, publicationID, source string) (
 	if err != nil {
 		return "", err
 	}
+	req.Timeout = studio.UploadTimeout
 	return s.upload(ctx, publicationID, req)
 }
 
@@ -544,7 +556,11 @@ func (s *Service) upload(ctx context.Context, publicationID string, req studio.R
 		out, err := s.Runner.Run(ctx, Op{Kind: "add-image", Target: publicationID, Request: req})
 		if err != nil {
 			last = err
-			if apperr.Is(err, "outcome_unknown") || apperr.Is(err, "server_unavailable") {
+			if apperr.Is(err, "outcome_unknown") {
+				last = unansweredUpload(err, out.JournalID)
+				continue
+			}
+			if apperr.Is(err, "server_unavailable") {
 				continue
 			}
 			return "", err

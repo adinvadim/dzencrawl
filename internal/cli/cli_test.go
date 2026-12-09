@@ -907,11 +907,31 @@ func TestUploadCrashIsAKnownFailureThatSavesNothing(t *testing.T) {
 	h.fake.crashUpload = 2
 	r := h.run("push", file, "--json")
 	failure, _ := envelope(t, r)["error"].(map[string]any)
-	if r.code != 5 || failure["code"] != "remote_validation" {
+	if r.code != 5 || failure["code"] != "remote_validation" || failure["retryable"] != true {
 		t.Fatalf("%+v", r)
 	}
 	if _, saved := h.fake.bodies["/editor-api/v2/update-publication-content"]; saved {
 		t.Fatal("article was saved after the image failed")
+	}
+}
+
+func TestUnansweredImageUploadSaysARepeatIsSafe(t *testing.T) {
+	h := newHarness(t)
+	path := filepath.Join(h.cwd, "pic.png")
+	pngFile(t, path, 640)
+	h.fake.crashUpload = 2
+	r := h.run("image", "upload", path, "--to", pubHex, "--json")
+	env := envelope(t, r)
+	failure, _ := env["error"].(map[string]any)
+	hint, _ := failure["reconcile_hint"].(string)
+	if r.code != 8 || env["outcome"] != "outcome_unknown" || failure["code"] != "outcome_unknown" || failure["retryable"] != true {
+		t.Fatalf("%+v", r)
+	}
+	if !strings.Contains(hint, "no image id came back") || !strings.Contains(hint, "safe to upload the same file again") || !strings.Contains(r.stderr, hint) {
+		t.Fatalf("hint %q, stderr %q", hint, r.stderr)
+	}
+	if got := len(h.fake.mutations()); got != 2 {
+		t.Fatalf("upload sent %d times", got)
 	}
 }
 

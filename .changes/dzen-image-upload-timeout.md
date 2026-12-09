@@ -1,0 +1,1 @@
+`dzen image upload` and `push` wait up to 2 minutes for an image upload instead of 30 seconds; an upload that still returns no image id is reported with `retryable: true` and a hint that uploading the same file again is safe.
