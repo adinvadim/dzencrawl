@@ -93,7 +93,13 @@ type Request struct {
 	ContentType string
 	Headers     map[string]string
 	NoCSRF      bool
+	// Timeout replaces the client's timeout for this call; zero keeps it.
+	Timeout time.Duration
 }
+
+// UploadTimeout bounds an image upload. Dzen takes far longer to answer an
+// upload than any other call, and a timed-out upload returns no image id.
+const UploadTimeout = 2 * time.Minute
 
 func (c *Client) build(ctx context.Context, r Request, csrf string) (*http.Request, error) {
 	target := c.Base + r.Path
@@ -150,7 +156,7 @@ func (c *Client) Get(ctx context.Context, r Request) (*Response, error) {
 		if err != nil {
 			return nil, err
 		}
-		resp, err := c.exchange(req)
+		resp, err := c.exchange(req, r.Timeout)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -180,8 +186,14 @@ func (c *Client) Get(ctx context.Context, r Request) (*Response, error) {
 	return nil, lastErr
 }
 
-func (c *Client) exchange(req *http.Request) (*Response, error) {
-	resp, err := c.HTTP.Do(req)
+func (c *Client) exchange(req *http.Request, timeout time.Duration) (*Response, error) {
+	client := c.HTTP
+	if timeout > 0 {
+		custom := *c.HTTP
+		custom.Timeout = timeout
+		client = &custom
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +222,7 @@ func (c *Client) Send(ctx context.Context, r Request, csrf string) (resp *Respon
 	if err != nil {
 		return nil, false, err
 	}
-	resp, err = c.exchange(req)
+	resp, err = c.exchange(req, r.Timeout)
 	mu.Lock()
 	defer mu.Unlock()
 	return resp, wrote, err
@@ -573,7 +585,7 @@ func (c *Client) Download(ctx context.Context, target string) ([]byte, error) {
 	if c.sameOrigin(req.URL) {
 		req.Header.Set("Cookie", c.Cookie)
 	}
-	resp, err := c.exchange(req)
+	resp, err := c.exchange(req, 0)
 	if err != nil {
 		return nil, err
 	}
