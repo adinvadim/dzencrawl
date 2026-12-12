@@ -23,6 +23,11 @@ jobs:
           MODULES: dzen
         run: |
           set -euo pipefail
+          if ! jq -e 'any(.commits[]; .message | split("\n")[0]
+            | test("^(feat(\\([^)]*\\))?!?|[a-z]+(\\([^)]*\\))?!):"))' "$GITHUB_EVENT_PATH" >/dev/null; then
+            echo "No feature in this push; the daily retro picks it up"
+            exit 0
+          fi
           case "$T3_EDITOR_RELEASE_WEBHOOK_URL" in
             https://*) ;;
             *) echo "::error::Missing or invalid T3_EDITOR_RELEASE_WEBHOOK_URL"; exit 1 ;;
