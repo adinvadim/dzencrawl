@@ -184,6 +184,9 @@ func localImageCheck(file string, doc article.Document, base *article.Snapshot, 
 			return nil, apperr.New("validation_image", "image source %q is not allowed", src)
 		case article.IsDzenImageURL(src):
 			if _, ok := base.IsBaseImage(src); !ok {
+				if base.OwnsImageURL(src) {
+					return nil, apperr.New("validation_image", "image %s was uploaded to this publication but is not in the pulled copy; use the local file in the Markdown, push uploads it itself", src)
+				}
 				return nil, apperr.New("validation_image", "image %s does not belong to this publication; Dzen refuses to reuse image ids", src)
 			}
 		case isRemote(src):

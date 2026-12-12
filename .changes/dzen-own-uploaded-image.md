@@ -1,0 +1,1 @@
+`dzen push` now says what to do when the Markdown points to a picture uploaded to the same draft with `dzen image upload`: use the local file, push uploads it itself. `dzen image upload --help` says that an upload raises the draft version and that article images do not need it.

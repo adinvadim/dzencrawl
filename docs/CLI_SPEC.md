@@ -33,7 +33,7 @@ dzen [global flags] <command> [args]
 | `dzen article show <id\|url> [--format md\|json]` | Статья. В JSON `ad_marked` = `true`, если в тексте есть строка рекламной маркировки («Реклама.» с ИНН или erid); сами строки в `ad_marking`. `images` перечисляет картинки статьи: сначала из текста по порядку, затем обложку (`cover: true`), каждую один раз. У картинки `id`, `url` (превью `scale_1200`, как в Markdown), `original_url` (`orig`, исходный файл) и, если Дзен их отдал, `width`, `height` и `format` оригинала. То же у `draft show`. |
 | `dzen article discard-changes <id> [--yes]` | Отменяет неопубликованные правки (`remove-unpublished-changes`). |
 | `dzen article delete <id> [--yes]` | Необратимо. Снятия с публикации в Дзене нет. |
-| `dzen image upload <file\|url> --to <publication_id>` | Загружает картинку, печатает её ID. `push` делает это сам; команда нужна для отдельных случаев. |
+| `dzen image upload <file\|url> --to <publication_id>` | Загружает картинку, печатает её ID. `push` делает это сам для локальных файлов в Markdown, поэтому для статьи команда не нужна. Загрузка повышает версию черновика (следующий `push` старой копии получит `revision_conflict`), а ссылку на такую картинку `push` не примет: её нет в снимке. |
 
 ### Комментарии
 
