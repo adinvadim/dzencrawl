@@ -38,6 +38,12 @@ func (s *Snapshot) IsBaseImage(src string) (string, bool) {
 	return "", false
 }
 
+// OwnsImageURL reports whether an image URL names this publication, which says
+// nothing about the snapshot: an image uploaded on its own is not in it.
+func (s *Snapshot) OwnsImageURL(src string) bool {
+	return s != nil && s.PublicationID != "" && strings.Contains(src, "/pub_"+s.PublicationID+"_")
+}
+
 // IsDzenImageURL reports whether a source points at Dzen's image host.
 func IsDzenImageURL(src string) bool {
 	return strings.Contains(src, "avatars.dzeninfra.ru/") || strings.Contains(src, "avatars.mds.yandex.net/")

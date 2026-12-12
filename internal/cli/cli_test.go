@@ -613,6 +613,26 @@ func TestUnsendableImagesFailBeforeAnyRequest(t *testing.T) {
 	}
 }
 
+func TestImageUploadedApartIsRefusedWithTheWayToUseIt(t *testing.T) {
+	h := newHarness(t)
+	file := h.file("a.md", "# Заголовок\n\nТекст.\n")
+	if r := h.run("push", file); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	pushed, _ := os.ReadFile(file)
+	h.fake.reset()
+	for src, want := range map[string]string{
+		"https://avatars.dzeninfra.ru/get-zen_doc/7/pub_" + pubHex + "_img9/scale_1200":           "use the local file in the Markdown",
+		"https://avatars.dzeninfra.ru/get-zen_doc/7/pub_ffffffffffffffffffffffff_img9/scale_1200": "does not belong to this publication",
+	} {
+		h.file("a.md", string(pushed)+"\n![]("+src+")\n")
+		r := h.run("push", file, "--json")
+		if message := envelope(t, r)["error"].(map[string]any)["message"].(string); r.code != 2 || !strings.Contains(message, want) || len(h.fake.mutations()) != 0 {
+			t.Fatalf("%+v %v", r, h.fake.mutations())
+		}
+	}
+}
+
 func TestScheduleSendsItsTimeInUTC(t *testing.T) {
 	h := newHarness(t)
 	file := h.file("a.md", "# Заголовок\n\nТекст.\n")

@@ -40,7 +40,7 @@ func init() {
 		{"article show", "<id|url>", "Show an article.", []string{"format"}, runShow},
 		{"article discard-changes", "<id>", "Drop unpublished edits of a published article.", []string{"yes", "dry-run"}, runDiscard},
 		{"article delete", "<id>", "Delete an article permanently. Dzen has no unpublish.", []string{"yes", "dry-run"}, runDelete},
-		{"image upload", "<file|url>", "Upload an image to a publication and print its id.", []string{"to", "dry-run"}, runImage},
+		{"image upload", "<file|url>", "Upload one image to a publication and print its id; it raises the draft version. Article images need no upload: push sends local files itself.", []string{"to", "dry-run"}, runImage},
 		{"comment list", "[article]", "List comments of an article, or with --channel the channel feed.", []string{"channel", "sort", "limit", "cursor"}, runCommentList},
 		{"comment show", "<comment_id>", "Show one comment.", []string{"article"}, runCommentShow},
 		{"comment post", "<article>", "Post a comment.", []string{"text", "stdin", "dry-run"}, runCommentPost},
