@@ -1,0 +1,1 @@
+When a local file has unsent edits and the article on Dzen moved on, `dzen push` and `dzen pull` now name a way out that keeps the edits: pull the current version into another folder with `--dir` and carry them over. Before, each command pointed at the other and only `--force` was left.

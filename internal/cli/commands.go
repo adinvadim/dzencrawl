@@ -474,7 +474,7 @@ func refuseLocalEdits(file, id string) error {
 	}
 	plan, err := mutate.Plan(file, src, mutate.PushOptions{ImportRemote: true})
 	if err != nil || plan.Changed {
-		return apperr.New("revision_conflict", "%s has local edits; push them or pass --force", file)
+		return apperr.New("revision_conflict", "%s has unsent edits and pull would erase them; push them, or if Dzen has a newer version pull into another folder with --dir and carry the edits over. --force erases them", file)
 	}
 	if plan.PublicationID != "" && plan.PublicationID != id {
 		return apperr.New("revision_conflict", "%s belongs to another publication", file)

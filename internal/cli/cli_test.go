@@ -364,6 +364,41 @@ func TestPushRefusesToOverwriteAConcurrentEdit(t *testing.T) {
 	}
 }
 
+func TestConflictNamesTheWayOutThatKeepsTheEdit(t *testing.T) {
+	h := newHarness(t)
+	h.run("push", h.file("a.md", "# Заголовок\n\nТекст.\n"))
+	mine, fresh := filepath.Join(h.cwd, "mine"), filepath.Join(h.cwd, "fresh")
+	if r := h.run("pull", pubHex, "--dir", mine); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	edit := func(dir string) string {
+		file := filepath.Join(dir, "заголовок.md")
+		written, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = os.WriteFile(file, []byte(strings.Replace(string(written), "Текст.", "Правка.", 1)), 0o644)
+		return file
+	}
+	file := edit(mine)
+	h.fake.mu.Lock()
+	h.fake.version = 40
+	h.fake.mu.Unlock()
+	for _, args := range [][]string{{"push", file}, {"pull", pubHex, "--dir", mine}} {
+		r := h.run(append(args, "--json")...)
+		message, _ := envelope(t, r)["error"].(map[string]any)["message"].(string)
+		if r.code != 6 || !strings.Contains(message, "another folder with --dir") {
+			t.Fatalf("%+v", r)
+		}
+	}
+	if r := h.run("pull", pubHex, "--dir", fresh); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	if r := h.run("push", edit(fresh)); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+}
+
 func TestDryRunNeedsNoSessionAndMakesNoRequests(t *testing.T) {
 	h := newHarness(t)
 	if err := os.RemoveAll(filepath.Join(h.home, "sessions")); err != nil {
