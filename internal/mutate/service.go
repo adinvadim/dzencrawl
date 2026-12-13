@@ -600,7 +600,7 @@ func (s *Service) send(ctx context.Context, file string, src []byte, opts PushOp
 			return result, remote, err
 		}
 		if conflict(base, remote) && !opts.Force {
-			return result, remote, apperr.New("revision_conflict", "the article changed on Dzen since it was pulled (version %d, now %d); run dzen diff --remote, then pull or use --force", base.Version, remote.Version)
+			return result, remote, apperr.New("revision_conflict", "the article changed on Dzen since it was pulled (version %d, now %d); run dzen diff --remote to see what changed, then pull into another folder with --dir and carry your edits over. --force overwrites the version on Dzen", base.Version, remote.Version)
 		}
 		if !publishing && isPublished(remote) && !opts.Yes {
 			return result, remote, apperr.New("needs_confirmation", "this article is published: saving removes it from the feed until the edits are published; pass --yes")
