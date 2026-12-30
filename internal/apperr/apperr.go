@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"syscall"
 )
 
 // Error is a classified failure with a stable code.
@@ -37,7 +38,18 @@ func As(err error) *Error {
 	if errors.As(err, &e) {
 		return e
 	}
+	if diskFull(err) {
+		return &Error{Code: "disk_full", Message: "no free space left on this computer, Dzen did not refuse anything; free some space and repeat: " + err.Error()}
+	}
 	return &Error{Code: "internal_error", Message: err.Error()}
+}
+
+// sqliteFull is SQLITE_FULL: SQLite reports a full disk as its own result code, not as ENOSPC.
+const sqliteFull = 13
+
+func diskFull(err error) bool {
+	var coded interface{ Code() int }
+	return errors.Is(err, syscall.ENOSPC) || errors.As(err, &coded) && coded.Code()&0xff == sqliteFull
 }
 
 // Is reports whether err carries the given code.
