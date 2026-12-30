@@ -136,7 +136,7 @@ Stdout отдан данным, stderr сообщениям и прогресс�
 | Код | Класс | Коды ошибок |
 |---|---|---|
 | 0 | Успех | `confirmed`, `accepted_pending`, `dry_run_ok` |
-| 1 | Внутренняя ошибка | `internal_error` |
+| 1 | Внутренняя ошибка | `internal_error`, `disk_full` (на компьютере кончилось место, Дзен ни в чём не отказывал) |
 | 2 | Использование и локальная валидация, ничего не отправлено | `usage_error`, `validation_*`, `markdown_unsupported` |
 | 3 | Аутентификация | `not_authenticated`, `session_expired`, `session_invalid`, `csrf_rejected`, `principal_mismatch` |
 | 4 | Нужно действие | `needs_confirmation`, `captcha_required`, `captcha_unsupported`, `captcha_failed` |
