@@ -44,9 +44,12 @@ func As(err error) *Error {
 	return &Error{Code: "internal_error", Message: err.Error()}
 }
 
-// diskFull also reads the text: SQLite reports a full disk as its own error.
+// sqliteFull is SQLITE_FULL: SQLite reports a full disk as its own result code, not as ENOSPC.
+const sqliteFull = 13
+
 func diskFull(err error) bool {
-	return errors.Is(err, syscall.ENOSPC) || strings.Contains(err.Error(), "database or disk is full")
+	var coded interface{ Code() int }
+	return errors.Is(err, syscall.ENOSPC) || errors.As(err, &coded) && coded.Code()&0xff == sqliteFull
 }
 
 // Is reports whether err carries the given code.
